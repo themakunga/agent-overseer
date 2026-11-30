@@ -1,0 +1,22 @@
+# Binaries
+/agent-overseer
+/dist/
+
+# Go workspace files
+go.work
+go.work.sum
+
+# Test and coverage output
+*.test
+*.out
+coverage.html
+coverage.txt
+
+# Editor and OS noise
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Local configuration
+config.toml

@@ -1,0 +1,34 @@
+# Optional configuration for Agent Overseer.
+# Copy to ~/.config/agent-overseer/config.toml and edit as needed.
+# All values below are the defaults; the file is not required.
+
+refresh_interval = "30s"
+
+[providers.codex]
+enabled = true
+home = "~/.codex"
+
+[providers.claude]
+enabled = true
+dir = "~/.claude"
+use_keychain = true
+# Local token budgets turn token counters into percentage bars.
+# Leave at 0 to show raw token totals.
+session_token_budget = 0
+weekly_token_budget = 0
+
+[providers.gemini]
+enabled = true
+home = "~/.gemini"
+session_token_budget = 0
+weekly_token_budget = 0
+
+[providers.opencode]
+enabled = true
+database = "~/.local/share/opencode/opencode.db"
+# Only count turns recorded with zero cost.
+free_only = true
+session_token_budget = 0
+weekly_token_budget = 0
+# OpenCode publishes no free-tier request cap; set a personal budget if useful.
+daily_request_budget = 0

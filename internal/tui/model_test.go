@@ -1,0 +1,160 @@
+package tui
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/themakunga/agent-overseer/internal/config"
+	"github.com/themakunga/agent-overseer/internal/usage"
+)
+
+var testNow = time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+
+func TestDashboardView(t *testing.T) {
+	model := sampleModel()
+	content := ansi.Strip(model.View().Content)
+	for _, want := range []string{"AGENT OVERSEER", "CODEX", "CLAUDE", "GEMINI", "OPENCODE", "61%", "75%"} {
+		if !strings.Contains(content, want) {
+			t.Errorf("view does not contain %q\n%s", want, content)
+		}
+	}
+}
+
+func TestCardWidthIsStable(t *testing.T) {
+	model := sampleModel()
+	report := model.reports[0]
+	card := ansi.Strip(model.renderCard(report, 58, true))
+	for _, line := range strings.Split(card, "\n") {
+		if got := len([]rune(line)); got != 58 {
+			t.Errorf("card line width = %d, want 58: %q", got, line)
+		}
+	}
+}
+
+func TestKeyNavigationAndDetail(t *testing.T) {
+	model := sampleModel()
+	updated, _ := model.Update(tea.KeyPressMsg{Code: 'j', Text: "j"})
+	model = updated.(Model)
+	if model.selected != 1 {
+		t.Fatalf("selected = %d", model.selected)
+	}
+	updated, _ = model.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	model = updated.(Model)
+	if !model.detail {
+		t.Fatal("detail should be open")
+	}
+	updated, _ = model.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	model = updated.(Model)
+	if model.detail {
+		t.Fatal("detail should be closed")
+	}
+	updated, _ = model.Update(tea.KeyPressMsg{Code: '?', Text: "?"})
+	model = updated.(Model)
+	if !model.help {
+		t.Fatal("help should be open")
+	}
+	updated, _ = model.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	model = updated.(Model)
+	if model.help {
+		t.Fatal("help should be closed")
+	}
+	_, command := model.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
+	if command == nil {
+		t.Fatal("q should return a quit command")
+	}
+}
+
+func TestDetailViewContainsModels(t *testing.T) {
+	model := sampleModel()
+	model.detail = true
+	model.selected = 3
+	content := ansi.Strip(model.View().Content)
+	if !strings.Contains(content, "MODELS") || !strings.Contains(content, "deepseek-v4.1-flash-free") {
+		t.Fatalf("detail view missing model data:\n%s", content)
+	}
+}
+
+func TestMergeReportsKeepsPreviousUsageOnError(t *testing.T) {
+	previous := []usage.Report{{
+		ID:     "codex",
+		Status: usage.StatusLive,
+		Windows: []usage.Window{{
+			ID:      "session",
+			Percent: 10,
+		}},
+	}}
+	incoming := []usage.Report{{
+		ID:     "codex",
+		Status: usage.StatusError,
+		Error:  "network down",
+	}}
+	merged := mergeReports(previous, incoming)
+	if len(merged) != 1 || merged[0].Error != "network down" {
+		t.Fatalf("merged = %+v", merged)
+	}
+	if merged[0].Windows[0].Percent != 10 || !merged[0].Stale {
+		t.Fatalf("previous usage was not preserved: %+v", merged[0])
+	}
+}
+
+func sampleModel() Model {
+	model := New(config.Defaults(), nil, "test")
+	model.width = 120
+	model.height = 40
+	model.loading = false
+	model.now = func() time.Time { return testNow }
+	model.lastFetch = testNow
+	model.nextFetch = testNow.Add(10 * time.Second)
+	sessionReset := testNow.Add(3 * time.Hour)
+	weeklyReset := testNow.Add(4 * 24 * time.Hour)
+	model.reports = []usage.Report{
+		{
+			ID: "codex", Name: "Codex", Vendor: "OpenAI", Plan: "plus", Status: usage.StatusLive,
+			UpdatedAt: testNow,
+			Windows: []usage.Window{
+				{ID: "session", Label: "5h", Name: "Session", Unit: "percent", Percent: 61, Used: 61, Limit: 100, ResetsAt: &sessionReset},
+				{ID: "weekly", Label: "7d", Name: "Weekly", Unit: "percent", Percent: 75, Used: 75, Limit: 100, ResetsAt: &weeklyReset},
+			},
+			SessionTokens: usage.Tokens{Input: 1000, Output: 100},
+			WeeklyTokens:  usage.Tokens{Input: 5000, Output: 500},
+		},
+		{
+			ID: "claude", Name: "Claude", Vendor: "Anthropic", Status: usage.StatusPartial,
+			UpdatedAt: testNow,
+			Windows: []usage.Window{
+				{ID: "session", Label: "5h", Name: "Session", Unit: "tokens", Used: 2000, Percent: -1},
+				{ID: "weekly", Label: "7d", Name: "Weekly", Unit: "tokens", Used: 9000, Percent: -1},
+			},
+			SessionTokens: usage.Tokens{Input: 2000, Output: 200},
+			WeeklyTokens:  usage.Tokens{Input: 9000, Output: 900},
+		},
+		{
+			ID: "gemini", Name: "Gemini", Vendor: "Google", Status: usage.StatusLive,
+			UpdatedAt: testNow,
+			Windows: []usage.Window{
+				{ID: "tier-pro", Label: "1d", Name: "Pro", Unit: "percent", Percent: 25, Used: 25, Limit: 100, ResetsAt: &sessionReset},
+				{ID: "tier-flash", Label: "1d", Name: "Flash", Unit: "percent", Percent: 50, Used: 50, Limit: 100, ResetsAt: &sessionReset},
+			},
+			SessionTokens: usage.Tokens{Input: 3000, Output: 300},
+			WeeklyTokens:  usage.Tokens{Input: 7000, Output: 700},
+		},
+		{
+			ID: "opencode", Name: "OpenCode", Vendor: "OpenCode", Plan: "free models", Status: usage.StatusPartial,
+			UpdatedAt: testNow,
+			Windows: []usage.Window{
+				{ID: "session", Label: "5h", Name: "Session", Unit: "tokens", Used: 1_200_000, Percent: -1},
+				{ID: "weekly", Label: "7d", Name: "Weekly", Unit: "tokens", Used: 4_500_000, Percent: -1},
+			},
+			SessionTokens: usage.Tokens{Input: 1_000_000, Output: 200_000, CacheRead: 3_000_000},
+			WeeklyTokens:  usage.Tokens{Input: 4_000_000, Output: 500_000},
+			Models: []usage.ModelUsage{
+				{Provider: "opencode", Model: "deepseek-v4.1-flash-free", Requests: 12, Tokens: usage.Tokens{Input: 1_000_000, Output: 200_000}, LastUsed: testNow},
+			},
+		},
+	}
+	return model
+}
