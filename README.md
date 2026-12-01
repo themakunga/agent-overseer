@@ -160,6 +160,32 @@ Pre-commit hooks and CI checks are planned but not yet configured.
 
 ## Design notes
 
+```mermaid
+flowchart TD
+    Config["Defaults and optional TOML config"] --> App["Agent Overseer"]
+    App --> Collector["Concurrent collector"]
+    Collector --> Codex["Codex provider"]
+    Collector --> Claude["Claude provider"]
+    Collector --> Gemini["Gemini provider"]
+    Collector --> OpenCode["OpenCode provider"]
+
+    Codex --> CodexAPI["ChatGPT quota API"]
+    Codex --> CodexLogs["Local Codex rollouts"]
+    Claude --> ClaudeAPI["Anthropic quota API"]
+    Claude --> ClaudeLogs["Local Claude transcripts"]
+    Gemini --> GeminiAPI["Cloud Code quota API"]
+    Gemini --> GeminiLogs["Local Gemini sessions"]
+    OpenCode --> OpenCodeDB["Local OpenCode SQLite database"]
+
+    Codex --> Reports["Provider reports"]
+    Claude --> Reports
+    Gemini --> Reports
+    OpenCode --> Reports
+    Reports --> TUI["Interactive dashboard"]
+    Reports --> Text["One-shot text or JSON"]
+    TUI -->|"Periodic or manual refresh"| Collector
+```
+
 - A provider implementation lives in `internal/provider/<name>` and returns a
   `usage.Report`. The collector runs providers concurrently and never lets one
   failure blank the dashboard.
