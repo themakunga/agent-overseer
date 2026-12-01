@@ -95,7 +95,7 @@ func (p *Provider) scan(now time.Time) (rolloutStats, error) {
 		}
 		info, err := entry.Info()
 		if err != nil {
-			return nil
+			return err
 		}
 		if info.ModTime().Before(cutoff) {
 			return nil
@@ -175,7 +175,7 @@ func (p *Provider) readFile(path string, cutoff time.Time) error {
 		return nil
 	}
 
-	file, err := os.Open(path)
+	file, err := os.Open(path) //nolint:gosec // Path is discovered under the configured sessions directory.
 	if err != nil {
 		return fmt.Errorf("open rollout: %w", err)
 	}

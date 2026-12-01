@@ -142,10 +142,10 @@ func Gauge(percent float64, width int) (filled, empty string) {
 	exact := percent / 100 * float64(width)
 	full := int(math.Floor(exact))
 	partial := exact - float64(full)
-	blocks := []rune("▏▎▍▌▋▊▉")
+	blocks := []rune("▏▎▍▌▋▊▉█")
 	bar := strings.Repeat("█", full)
 	if full < width && partial >= 0.0625 {
-		bar += string(blocks[int(partial*8)-1])
+		bar += string(blocks[int(math.Round(partial*8))-1])
 		full++
 	}
 	return bar, strings.Repeat("░", max(0, width-full))

@@ -56,6 +56,24 @@ func TestGauge(t *testing.T) {
 	}
 }
 
+func TestGaugePartialCellDoesNotPanic(t *testing.T) {
+	filled, empty := Gauge(18, 56)
+	if got := lipgloss.Width(filled + empty); got != 56 {
+		t.Fatalf("gauge width = %d, want 56", got)
+	}
+}
+
+func TestGaugeAllPercentages(t *testing.T) {
+	for width := 1; width <= 140; width++ {
+		for n := 0; n <= 10000; n++ {
+			filled, empty := Gauge(float64(n)/100, width)
+			if got := lipgloss.Width(filled + empty); got != width {
+				t.Fatalf("Gauge(%v, %d) width = %d", float64(n)/100, width, got)
+			}
+		}
+	}
+}
+
 func TestWindowValue(t *testing.T) {
 	percent := usage.Window{Unit: "percent", Percent: 61}
 	if got := WindowValue(percent); got != "61%" {

@@ -143,47 +143,16 @@ func (m Model) dashboardView(width, height int) string {
 			helpStyle.Render("No providers enabled or waiting for the first refresh."))
 	}
 
-	columns := 1
-	if width >= 96 {
-		columns = 2
-	}
-	cardWidth := width
-	if columns == 2 {
-		cardWidth = (width - cardGap) / 2
-	}
-	cardWidth = max(32, cardWidth)
-
-	groups := len(m.reports)
-	if columns == 2 {
-		groups = (len(m.reports) + 1) / 2
-	}
+	cardWidth := max(32, width)
 	perPage := max(1, (height+cardGap)/(cardHeight+cardGap))
-	selectedGroup := m.selected / columns
-	offset := max(0, selectedGroup-perPage+1)
-	if offset > max(0, groups-perPage) {
-		offset = max(0, groups-perPage)
+	offset := max(0, m.selected-perPage+1)
+	if offset > max(0, len(m.reports)-perPage) {
+		offset = max(0, len(m.reports)-perPage)
 	}
 
 	var rows []string
-	for group := offset; group < groups && group < offset+perPage; group++ {
-		first := group * columns
-		cards := make([]string, 0, columns)
-		for column := 0; column < columns; column++ {
-			index := first + column
-			if index >= len(m.reports) {
-				break
-			}
-			cards = append(cards, m.renderCard(m.reports[index], cardWidth, index == m.selected))
-		}
-		if len(cards) == 0 {
-			continue
-		}
-		if len(cards) == 1 {
-			rows = append(rows, cards[0])
-			continue
-		}
-		spacer := lipgloss.NewStyle().Width(cardGap).Height(cardHeight).Render("")
-		rows = append(rows, lipgloss.JoinHorizontal(lipgloss.Top, cards[0], spacer, cards[1]))
+	for index := offset; index < len(m.reports) && index < offset+perPage; index++ {
+		rows = append(rows, m.renderCard(m.reports[index], cardWidth, index == m.selected))
 	}
 	body := strings.Join(rows, strings.Repeat("\n", cardGap+1))
 	return lipgloss.Place(width, height, lipgloss.Left, lipgloss.Top, body)
@@ -228,11 +197,12 @@ func (m Model) renderCard(report usage.Report, width int, selected bool) string 
 	} else {
 		lines = append(lines, cardRow(helpStyle.Render("No limit windows reported."), inner, borderStyle))
 	}
-	if len(report.Windows) > 1 {
+	switch {
+	case len(report.Windows) > 1:
 		lines = append(lines, cardRow(windowRow(report.Windows[1], inner, now), inner, borderStyle))
-	} else if !report.WeeklyTokens.Empty() {
+	case !report.WeeklyTokens.Empty():
 		lines = append(lines, cardRow(helpStyle.Render("Local 7d: "+tokenLine(report.WeeklyTokens)), inner, borderStyle))
-	} else {
+	default:
 		lines = append(lines, cardRow(helpStyle.Render("No second window reported."), inner, borderStyle))
 	}
 	lines = append(lines, cardRow(tokensRow(report, inner, now), inner, borderStyle))

@@ -93,7 +93,7 @@ func (p *Provider) Fetch(ctx context.Context) (usage.Report, error) {
 	if err != nil {
 		report.Status = usage.StatusError
 		report.Error = err.Error()
-		return report, nil
+		return report, err
 	}
 
 	report.Models = stats.models()

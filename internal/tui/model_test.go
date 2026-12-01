@@ -24,6 +24,28 @@ func TestDashboardView(t *testing.T) {
 	}
 }
 
+func TestDashboardUsesSingleColumn(t *testing.T) {
+	model := sampleModel()
+	content := ansi.Strip(model.dashboardView(118, 36))
+	lines := strings.Split(content, "\n")
+	var headings []int
+	for index, line := range lines {
+		for _, name := range []string{"CODEX", "CLAUDE", "GEMINI", "OPENCODE"} {
+			if strings.Contains(line, name) {
+				headings = append(headings, index)
+			}
+		}
+	}
+	if len(headings) != 4 {
+		t.Fatalf("expected four provider headings, got %d", len(headings))
+	}
+	for index := 1; index < len(headings); index++ {
+		if headings[index] <= headings[index-1] {
+			t.Fatalf("provider headings are not vertically ordered: %v", headings)
+		}
+	}
+}
+
 func TestCardWidthIsStable(t *testing.T) {
 	model := sampleModel()
 	report := model.reports[0]

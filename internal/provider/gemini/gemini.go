@@ -403,7 +403,7 @@ func (p *Provider) scan(now time.Time) (sessionStats, error) {
 			}
 			info, err := entry.Info()
 			if err != nil {
-				return nil
+				return err
 			}
 			if info.ModTime().Before(cutoff) {
 				return nil

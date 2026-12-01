@@ -1,7 +1,7 @@
 # Agent Overseer
 
-> **Work in progress:** CI, pre-commit hooks, releases and the Makefile described
-> below have not been added yet. Installation from a release is not available.
+> **Work in progress:** CI, pre-commit hooks and releases have not been added yet.
+> Installation from a release is not available.
 
 A terminal dashboard for the usage limits and token consumption of the AI coding
 agents installed on your machine. It watches Codex, Claude Code, Gemini CLI and
@@ -9,25 +9,33 @@ OpenCode, refreshes in the background, and renders every limit window as a
 compact card in the Tokyo Night Storm palette.
 
 ```
-╭─ CODEX · OpenAI · plus ───────────────────────── LIVE ─╮ ╭─ CLAUDE · Anthropic ─────────────────────────── LOCAL ─╮
-│ 5h Session   ███████████▌░░░░░░░      61% 3h 00m       │ │ 5h Session   █████▍░░░░░░░░░░░░░░   28% 2h 14m       │
-│ 7d Weekly    ██████████████▎░░░░      75% 4d 00h       │ │ 7d Weekly    ███░░░░░░░░░░░░░░░░░   16% 5d 08h       │
-│ 5h in 1M · out 200k                           just now │ │ 5h in 184k · out 12k                          just now │
-│                                                        │ │                                                        │
-╰────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────╯
+╭─ CODEX · OpenAI · plus ───────────────────────── LIVE ─╮
+│ 5h Session   ███████████▌░░░░░░░      61% 3h 00m       │
+│ 7d Weekly    ██████████████▎░░░░      75% 4d 00h       │
+│ 5h in 1M · out 200k                           just now │
+│                                                        │
+╰────────────────────────────────────────────────────────╯
+
+╭─ CLAUDE · Anthropic ─────────────────────────── LOCAL ─╮
+│ 5h Session   ░░░░░░░░░░░░░░░░░░░  184k tok rolling 5h │
+│ 7d Weekly    ░░░░░░░░░░░░░░░░░░░  900k tok rolling 7d │
+│ 5h in 184k · out 12k                          just now │
+│                                                        │
+╰────────────────────────────────────────────────────────╯
 ```
 
 ## What it shows
 
-Each provider card surfaces the shortest and longest limit windows side by side:
+Provider cards appear in a vertical list. Each card shows its first two available
+windows:
 
 - **5h / session window** — the rolling five-hour quota, or local token accounting
   when the vendor publishes no quota.
 - **7d / weekly window** — the rolling weekly quota or local token total.
-- **Additional windows** — Gemini's daily per-model buckets and Codex extra rate
-  limits appear below the first two rows.
+- **Additional windows** — Gemini quota tiers and Codex extra rate limits are
+  available in the provider detail view.
 - **Per-model detail** — press `enter` to see requests, input, output and cache
-  tokens for every model recorded in the last seven days.
+  tokens for locally recorded models. The view is limited by terminal height.
 
 Unknown percentages are never invented. When a provider exposes a quota, the bar
 and percentage come from the vendor. When it does not, the card shows local token
@@ -42,9 +50,9 @@ totals and says so.
 | Gemini CLI | `cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota` when `~/.gemini/oauth_creds.json` exists | `~/.gemini/tmp` and `~/.gemini/history` | Consumer OAuth quotas were retired in 2026; the endpoint mainly serves Workspace and enterprise accounts. Gemini reports daily per-model buckets, not 5h/7d quotas. |
 | OpenCode | None published | `~/.local/share/opencode/opencode.db` (`session_message` assistant rows) | Defaults to zero-cost "free" models. OpenCode does not publish a request or token cap for them. |
 
-Codex and Claude expose undocumented endpoints. They can change or rate-limit at
-any time. Agent Overseer keeps the last good snapshot, marks it `STALE`, and keeps
-running with local accounting.
+These quota endpoints are undocumented and can change or rate-limit at any time.
+Available local accounting and fallback snapshots are shown when live quota data
+cannot be retrieved.
 
 ## Install
 
@@ -62,6 +70,9 @@ cd agent-overseer
 make build
 ./agent-overseer
 ```
+
+Run `make` to list available targets. `make install` installs the binary to
+`~/.local/bin` by default; ensure that directory is on your `PATH`.
 
 ## Usage
 
@@ -128,20 +139,24 @@ daily_request_budget = 0
 
 Relative paths resolve against the configuration file's directory. Durations are
 clamped between 5 seconds and 1 hour.
+The proposed `~/.agent-overseer.yaml` configuration is not implemented yet.
 
 ## Development
 
 ```sh
+make            # show available targets
 make fmt        # gofmt
 make test       # unit tests
 make race       # tests with the race detector
 make lint       # golangci-lint
-make hooks      # install pre-commit hooks
 make build      # build ./agent-overseer
+make install    # install to ~/.local/bin (override PREFIX or BINDIR)
+make uninstall  # remove the installed binary
+make vet        # go vet
+make clean      # remove the local binary
 ```
 
-Pre-commit runs file hygiene checks, `gofmt`, `go vet`, `go test`, `golangci-lint`
-and a Conventional Commits message check. The same checks run in CI.
+Pre-commit hooks and CI checks are planned but not yet configured.
 
 ## Design notes
 
