@@ -91,7 +91,7 @@ func (m Model) headerView(width int) string {
 	right := clockStyle.Render(now.Format("Mon 02 Jan · 15:04:05"))
 	lineOne := format.JoinBetween(left, right, width)
 
-	subtitle := subtitleStyle.Render("subscription limits · Codex / Claude / Gemini / OpenCode")
+	subtitle := subtitleStyle.Render("usage and limits · Codex / Claude / Gemini / OpenCode")
 	status := m.headerStatus(now)
 	lineTwo := format.JoinBetween(subtitle, status, width)
 
@@ -192,20 +192,29 @@ func (m Model) renderCard(report usage.Report, width int, selected bool) string 
 		borderStyle.Render(" ─╮"))
 
 	now := m.now()
-	if len(report.Windows) > 0 {
-		lines = append(lines, cardRow(windowRow(report.Windows[0], inner, now), inner, borderStyle))
+	if report.ID == "opencode" {
+		for _, window := range report.Windows {
+			lines = append(lines, cardRow(tokenWindowRow(window, inner), inner, borderStyle))
+		}
+		for len(lines) < cardHeight-2 {
+			lines = append(lines, cardRow("", inner, borderStyle))
+		}
 	} else {
-		lines = append(lines, cardRow(helpStyle.Render("No limit windows reported."), inner, borderStyle))
+		if len(report.Windows) > 0 {
+			lines = append(lines, cardRow(windowRow(report.Windows[0], inner, now), inner, borderStyle))
+		} else {
+			lines = append(lines, cardRow(helpStyle.Render("No limit windows reported."), inner, borderStyle))
+		}
+		switch {
+		case len(report.Windows) > 1:
+			lines = append(lines, cardRow(windowRow(report.Windows[1], inner, now), inner, borderStyle))
+		case !report.WeeklyTokens.Empty():
+			lines = append(lines, cardRow(helpStyle.Render("Local 7d: "+tokenLine(report.WeeklyTokens)), inner, borderStyle))
+		default:
+			lines = append(lines, cardRow(helpStyle.Render("No second window reported."), inner, borderStyle))
+		}
+		lines = append(lines, cardRow(tokensRow(report, inner, now), inner, borderStyle))
 	}
-	switch {
-	case len(report.Windows) > 1:
-		lines = append(lines, cardRow(windowRow(report.Windows[1], inner, now), inner, borderStyle))
-	case !report.WeeklyTokens.Empty():
-		lines = append(lines, cardRow(helpStyle.Render("Local 7d: "+tokenLine(report.WeeklyTokens)), inner, borderStyle))
-	default:
-		lines = append(lines, cardRow(helpStyle.Render("No second window reported."), inner, borderStyle))
-	}
-	lines = append(lines, cardRow(tokensRow(report, inner, now), inner, borderStyle))
 	lines = append(lines, cardRow(noteRow(report, inner), inner, borderStyle))
 	lines = append(lines, borderStyle.Render("╰"+strings.Repeat("─", width-2)+"╯"))
 	return strings.Join(lines, "\n")
@@ -213,6 +222,10 @@ func (m Model) renderCard(report usage.Report, width int, selected bool) string 
 
 func cardRow(content string, inner int, border lipgloss.Style) string {
 	return border.Render("│") + " " + format.PadRight(content, inner) + " " + border.Render("│")
+}
+
+func tokenWindowRow(window usage.Window, inner int) string {
+	return format.JoinBetween(helpStyle.Render(window.Label), fmt.Sprintf("%d tokens", window.Tokens.Total()), inner)
 }
 
 func windowRow(window usage.Window, inner int, now time.Time) string {
@@ -278,11 +291,7 @@ func tokensRow(report usage.Report, inner int, now time.Time) string {
 	if left == "" {
 		left = "no token accounting"
 	}
-	suffix := "5h"
-	if report.ID == "opencode" {
-		suffix = "5h free"
-	}
-	left = suffix + " " + left
+	left = "5h " + left
 	right := format.Ago(report.UpdatedAt, now)
 	if report.Error != "" {
 		right = "!"
@@ -388,17 +397,29 @@ func (m Model) detailView(width, height int) string {
 			border.Render(" ─╮"),
 	}
 	for _, window := range report.Windows {
-		lines = append(lines, cardRow(windowRow(window, inner, now), inner, border))
+		if report.ID == "opencode" {
+			lines = append(lines, cardRow(tokenWindowRow(window, inner), inner, border))
+		} else {
+			lines = append(lines, cardRow(windowRow(window, inner, now), inner, border))
+		}
 	}
-	var local []string
-	if !report.SessionTokens.Empty() {
-		local = append(local, "5h "+tokenLine(report.SessionTokens))
-	}
-	if !report.WeeklyTokens.Empty() {
-		local = append(local, "7d "+tokenLine(report.WeeklyTokens))
-	}
-	if len(local) > 0 {
-		lines = append(lines, cardRow(helpStyle.Render("local tokens  ·  "+strings.Join(local, "  ·  ")), inner, border))
+	if report.ID == "opencode" {
+		if total, ok := report.Window("all_time"); ok && !total.Tokens.Empty() {
+			for _, part := range wrapText(format.TokenBreakdown(total.Tokens), inner) {
+				lines = append(lines, cardRow(helpStyle.Render(part), inner, border))
+			}
+		}
+	} else {
+		var local []string
+		if !report.SessionTokens.Empty() {
+			local = append(local, "5h "+tokenLine(report.SessionTokens))
+		}
+		if !report.WeeklyTokens.Empty() {
+			local = append(local, "7d "+tokenLine(report.WeeklyTokens))
+		}
+		if len(local) > 0 {
+			lines = append(lines, cardRow(helpStyle.Render("local tokens  ·  "+strings.Join(local, "  ·  ")), inner, border))
+		}
 	}
 	for _, detail := range []struct{ label, value string }{
 		{"plan", report.Plan},
@@ -416,7 +437,13 @@ func (m Model) detailView(width, height int) string {
 	}
 	lines = append(lines, cardRow("", inner, border))
 	lines = append(lines, cardRow(cardTitleStyle.Render("MODELS · "+strconv.Itoa(len(report.Models))), inner, border))
-	lines = append(lines, cardRow(modelHeader(inner), inner, border))
+	openCode := report.ID == "opencode"
+	rowsPerModel := 1
+	if openCode {
+		rowsPerModel = 2
+	} else {
+		lines = append(lines, cardRow(modelHeader(inner), inner, border))
+	}
 
 	budget := height - len(lines) - 1
 	if budget < 1 {
@@ -425,9 +452,19 @@ func (m Model) detailView(width, height int) string {
 	if len(report.Models) == 0 {
 		lines = append(lines, cardRow(helpStyle.Render("No per-model token breakdown available."), inner, border))
 	} else {
-		shown := min(len(report.Models), budget)
+		shown := min(len(report.Models), budget/rowsPerModel)
+		if shown < len(report.Models) {
+			shown = (budget - 1) / rowsPerModel
+		}
 		for _, model := range report.Models[:shown] {
-			lines = append(lines, cardRow(modelRow(model, inner, now), inner, border))
+			if openCode {
+				name := model.Provider + "/" + model.Model
+				summary := fmt.Sprintf("%s · %d req", format.TokenRate(model.TokensPerSecond), model.Requests)
+				lines = append(lines, cardRow(format.JoinBetween(name, summary, inner), inner, border))
+				lines = append(lines, cardRow(format.TokenReadWrite(model.Tokens), inner, border))
+			} else {
+				lines = append(lines, cardRow(modelRow(model, inner, now), inner, border))
+			}
 		}
 		if shown < len(report.Models) {
 			lines = append(lines, cardRow(helpStyle.Render(fmt.Sprintf("… %d more models", len(report.Models)-shown)), inner, border))
@@ -503,7 +540,7 @@ func (m Model) helpView(width, height int) string {
 		helpStyle.Render("Codex     ChatGPT usage endpoint · ~/.codex/sessions"),
 		helpStyle.Render("Claude    OAuth usage endpoint · ~/.claude/projects"),
 		helpStyle.Render("Gemini    Cloud Code quotas · ~/.gemini/tmp"),
-		helpStyle.Render("OpenCode  ~/.local/share/opencode/opencode.db (free turns)"),
+		helpStyle.Render("OpenCode  ~/.local/share/opencode/opencode.db (local models)"),
 		"",
 		helpStyle.Render("Claude and Gemini endpoints are undocumented and may rate-limit."),
 	}

@@ -5,8 +5,8 @@
 
 A terminal dashboard for the usage limits and token consumption of the AI coding
 agents installed on your machine. It watches Codex, Claude Code, Gemini CLI and
-OpenCode, refreshes in the background, and renders every limit window as a
-compact card in the Tokyo Night Storm palette.
+OpenCode, refreshes in the background, and displays each provider in a compact
+card in the Tokyo Night Storm palette.
 
 ```
 ╭─ CODEX · OpenAI · plus ───────────────────────── LIVE ─╮
@@ -26,8 +26,8 @@ compact card in the Tokyo Night Storm palette.
 
 ## What it shows
 
-Provider cards appear in a vertical list. Each card shows its first two available
-windows:
+Provider cards appear in a vertical list. Quota cards show their first two
+available windows:
 
 - **5h / session window** — the rolling five-hour quota, or local token accounting
   when the vendor publishes no quota.
@@ -36,6 +36,14 @@ windows:
   available in the provider detail view.
 - **Per-model detail** — press `enter` to see requests, input, output and cache
   tokens for locally recorded models. The view is limited by terminal height.
+
+OpenCode shows exact token counts for all recorded history, the last seven days,
+and the last five hours. The per-model breakdown covers all recorded history.
+Counts include input, output, reasoning, and cache tokens reported by OpenCode.
+The per-model detail includes configured local models without recorded usage.
+Read totals combine input and cache reads. Write totals combine output,
+reasoning, and cache writes. Generation speed uses output and reasoning tokens
+from turns with valid first-token and stream-end timestamps.
 
 Unknown percentages are never invented. When a provider exposes a quota, the bar
 and percentage come from the vendor. When it does not, the card shows local token
@@ -48,7 +56,7 @@ totals and says so.
 | Codex | `chatgpt.com/backend-api/wham/usage` with the OAuth token from `~/.codex/auth.json` | `~/.codex/sessions/**/*.jsonl` (`token_count` events) | Falls back to the newest `rate_limits` snapshot in the rollout files. |
 | Claude Code | `api.anthropic.com/api/oauth/usage` (`anthropic-beta: oauth-2025-04-20`) | `~/.claude/projects/**/*.jsonl`, deduplicated by message ID | Token from `CLAUDE_CODE_OAUTH_TOKEN`, `.credentials.json`, or the macOS Keychain. Responses are cached to avoid rate limits. |
 | Gemini CLI | `cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota` when `~/.gemini/oauth_creds.json` exists | `~/.gemini/tmp` and `~/.gemini/history` | Consumer OAuth quotas were retired in 2026; the endpoint mainly serves Workspace and enterprise accounts. Gemini reports daily per-model buckets, not 5h/7d quotas. |
-| OpenCode | None published | `~/.local/share/opencode/opencode.db` (`session_message` assistant rows) | Defaults to zero-cost "free" models. OpenCode does not publish a request or token cap for them. |
+| OpenCode | None | `~/.local/share/opencode/opencode.db` (`session_message` assistant rows) | Tracks tokens and requests for models recorded under the `local` provider ID, including aliases such as `local/flash` and `local/reasoning`. |
 
 These quota endpoints are undocumented and can change or rate-limit at any time.
 Available local accounting and fallback snapshots are shown when live quota data
@@ -131,14 +139,12 @@ weekly_token_budget = 0
 [providers.opencode]
 enabled = true
 database = "~/.local/share/opencode/opencode.db"
-free_only = true
-session_token_budget = 0
-weekly_token_budget = 0
-daily_request_budget = 0
 ```
 
 Relative paths resolve against the configuration file's directory. Durations are
 clamped between 5 seconds and 1 hour.
+Older OpenCode configurations can still contain `free_only` and budget
+settings. The monitor ignores these keys for OpenCode.
 The proposed `~/.agent-overseer.yaml` configuration is not implemented yet.
 
 ## Development

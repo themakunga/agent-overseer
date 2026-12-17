@@ -69,12 +69,8 @@ type Gemini struct {
 
 // OpenCode configures the OpenCode collector.
 type OpenCode struct {
-	Enabled            bool   `toml:"enabled"`
-	Database           string `toml:"database"`
-	FreeOnly           bool   `toml:"free_only"`
-	SessionBudget      int64  `toml:"session_token_budget"`
-	WeeklyBudget       int64  `toml:"weekly_token_budget"`
-	DailyRequestBudget int64  `toml:"daily_request_budget"`
+	Enabled  bool   `toml:"enabled"`
+	Database string `toml:"database"`
 }
 
 // Defaults returns a configuration with all providers enabled and paths
@@ -103,7 +99,6 @@ func Defaults() Config {
 			OpenCode: OpenCode{
 				Enabled:  true,
 				Database: envOr("OPENCODE_DB", filepath.Join(dataHome(home), "opencode", "opencode.db")),
-				FreeOnly: true,
 			},
 		},
 	}

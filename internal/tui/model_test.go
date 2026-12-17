@@ -57,6 +57,30 @@ func TestCardWidthIsStable(t *testing.T) {
 	}
 }
 
+func TestOpenCodeCardShowsTokenCounts(t *testing.T) {
+	model := sampleModel()
+	model.selected = 3
+	card := ansi.Strip(model.renderCard(*model.current(), 58, true))
+	lines := strings.Split(card, "\n")
+	if len(lines) != cardHeight {
+		t.Fatalf("card height = %d, want %d", len(lines), cardHeight)
+	}
+	for i, want := range []string{"5700123 tokens", "4500000 tokens", "4200000 tokens"} {
+		if !strings.Contains(lines[i+1], want) {
+			t.Errorf("row %d does not show %q: %s", i+1, want, lines[i+1])
+		}
+	}
+	if strings.ContainsAny(card, "░█%") {
+		t.Fatalf("OpenCode card shows a quota: %s", card)
+	}
+	detail := ansi.Strip(model.detailView(58, 24))
+	for _, want := range []string{"local/reasoning", "Read 1000000 · Write 200000", "18.5 tok/s"} {
+		if !strings.Contains(detail, want) {
+			t.Errorf("detail missing %q:\n%s", want, detail)
+		}
+	}
+}
+
 func TestKeyNavigationAndDetail(t *testing.T) {
 	model := sampleModel()
 	updated, _ := model.Update(tea.KeyPressMsg{Code: 'j', Text: "j"})
@@ -95,7 +119,7 @@ func TestDetailViewContainsModels(t *testing.T) {
 	model.detail = true
 	model.selected = 3
 	content := ansi.Strip(model.View().Content)
-	if !strings.Contains(content, "MODELS") || !strings.Contains(content, "deepseek-v4.1-flash-free") {
+	if !strings.Contains(content, "MODELS") || !strings.Contains(content, "local/reasoning") || !strings.Contains(content, "5700123 tokens") {
 		t.Fatalf("detail view missing model data:\n%s", content)
 	}
 }
@@ -165,16 +189,17 @@ func sampleModel() Model {
 			WeeklyTokens:  usage.Tokens{Input: 7000, Output: 700},
 		},
 		{
-			ID: "opencode", Name: "OpenCode", Vendor: "OpenCode", Plan: "free models", Status: usage.StatusPartial,
+			ID: "opencode", Name: "OpenCode", Vendor: "OpenCode", Plan: "local models", Status: usage.StatusPartial,
 			UpdatedAt: testNow,
 			Windows: []usage.Window{
-				{ID: "session", Label: "5h", Name: "Session", Unit: "tokens", Used: 1_200_000, Percent: -1},
-				{ID: "weekly", Label: "7d", Name: "Weekly", Unit: "tokens", Used: 4_500_000, Percent: -1},
+				{ID: "all_time", Label: "All time", Name: "Total", Unit: "tokens", Used: 5_700_123, Percent: -1, Tokens: usage.Tokens{Input: 5_000_123, Output: 700_000}},
+				{ID: "weekly", Label: "7d", Name: "Weekly", Unit: "tokens", Used: 4_500_000, Percent: -1, Tokens: usage.Tokens{Input: 4_000_000, Output: 500_000}},
+				{ID: "session", Label: "5h", Name: "Session", Unit: "tokens", Used: 4_200_000, Percent: -1, Tokens: usage.Tokens{Input: 1_000_000, Output: 200_000, CacheRead: 3_000_000}},
 			},
 			SessionTokens: usage.Tokens{Input: 1_000_000, Output: 200_000, CacheRead: 3_000_000},
 			WeeklyTokens:  usage.Tokens{Input: 4_000_000, Output: 500_000},
 			Models: []usage.ModelUsage{
-				{Provider: "opencode", Model: "deepseek-v4.1-flash-free", Requests: 12, Tokens: usage.Tokens{Input: 1_000_000, Output: 200_000}, LastUsed: testNow},
+				{Provider: "local", Model: "reasoning", Requests: 12, Tokens: usage.Tokens{Input: 1_000_000, Output: 200_000}, TokensPerSecond: 18.5, LastUsed: testNow},
 			},
 		},
 	}

@@ -40,8 +40,14 @@ func (t *Tokens) Add(other Tokens) {
 // tokens are processed context and count toward local usage budgets even when
 // a provider reports them separately.
 func (t Tokens) Total() int64 {
-	return t.Input + t.Output + t.Reasoning + t.CacheRead + t.CacheWrite
+	return t.Read() + t.Written()
 }
+
+// Read counts input and cached input tokens.
+func (t Tokens) Read() int64 { return t.Input + t.CacheRead }
+
+// Written counts generated tokens and cache writes.
+func (t Tokens) Written() int64 { return t.Output + t.Reasoning + t.CacheWrite }
 
 // Empty reports whether no token counters were recorded.
 func (t Tokens) Empty() bool {
@@ -77,12 +83,13 @@ func (w Window) IsPercent() bool {
 
 // ModelUsage is the usage attributed to one model.
 type ModelUsage struct {
-	Provider string    `json:"provider,omitempty"`
-	Model    string    `json:"model"`
-	Requests int       `json:"requests"`
-	Tokens   Tokens    `json:"tokens"`
-	Cost     float64   `json:"cost,omitempty"`
-	LastUsed time.Time `json:"last_used"`
+	Provider        string    `json:"provider,omitempty"`
+	Model           string    `json:"model"`
+	Requests        int       `json:"requests"`
+	Tokens          Tokens    `json:"tokens"`
+	TokensPerSecond float64   `json:"tokens_per_second,omitempty"`
+	Cost            float64   `json:"cost,omitempty"`
+	LastUsed        time.Time `json:"last_used"`
 }
 
 // Report is the dashboard representation of one provider.

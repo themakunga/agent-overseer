@@ -25,10 +25,5 @@ weekly_token_budget = 0
 
 [providers.opencode]
 enabled = true
+# Tracks models reported under OpenCode's local provider ID.
 database = "~/.local/share/opencode/opencode.db"
-# Only count turns recorded with zero cost.
-free_only = true
-session_token_budget = 0
-weekly_token_budget = 0
-# OpenCode publishes no free-tier request cap; set a personal budget if useful.
-daily_request_budget = 0

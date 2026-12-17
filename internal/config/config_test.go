@@ -13,14 +13,11 @@ func TestDefaults(t *testing.T) {
 	t.Setenv("GEMINI_CLI_HOME", "")
 	t.Setenv("OPENCODE_DB", "")
 	cfg := Defaults()
-	if !cfg.Providers.Codex.Enabled || !cfg.Providers.Claude.Enabled {
+	if !cfg.Providers.Codex.Enabled || !cfg.Providers.Claude.Enabled || !cfg.Providers.OpenCode.Enabled {
 		t.Fatal("providers should be enabled by default")
 	}
 	if time.Duration(cfg.RefreshInterval) != 30*time.Second {
 		t.Fatalf("refresh interval = %s", time.Duration(cfg.RefreshInterval))
-	}
-	if !cfg.Providers.OpenCode.FreeOnly {
-		t.Fatal("OpenCode should default to free models only")
 	}
 	if cfg.Providers.Codex.Home == "" || cfg.Providers.OpenCode.Database == "" {
 		t.Fatal("default paths should be set")
@@ -47,7 +44,10 @@ session_token_budget = 1000000
 weekly_token_budget = 5000000
 
 [providers.opencode]
+database = "usage/opencode.db"
 free_only = false
+session_token_budget = 1000
+weekly_token_budget = 5000
 daily_request_budget = 100
 `
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
@@ -72,8 +72,8 @@ daily_request_budget = 100
 	if cfg.Providers.Claude.SessionBudget != 1_000_000 {
 		t.Fatalf("session budget = %d", cfg.Providers.Claude.SessionBudget)
 	}
-	if cfg.Providers.OpenCode.FreeOnly {
-		t.Fatal("free_only should be false")
+	if cfg.Providers.OpenCode.Database != filepath.Join(filepath.Dir(path), "usage", "opencode.db") {
+		t.Fatalf("OpenCode database = %q", cfg.Providers.OpenCode.Database)
 	}
 }
 

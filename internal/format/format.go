@@ -29,6 +29,37 @@ func Tokens(n int64) string {
 	}
 }
 
+// TokenBreakdown formats the exact counters that contribute to a token total.
+func TokenBreakdown(tokens usage.Tokens) string {
+	if tokens.Empty() {
+		return ""
+	}
+	parts := []string{fmt.Sprintf("in %d", tokens.Input), fmt.Sprintf("out %d", tokens.Output)}
+	if tokens.Reasoning != 0 {
+		parts = append(parts, fmt.Sprintf("reasoning %d", tokens.Reasoning))
+	}
+	if tokens.CacheRead != 0 {
+		parts = append(parts, fmt.Sprintf("cache read %d", tokens.CacheRead))
+	}
+	if tokens.CacheWrite != 0 {
+		parts = append(parts, fmt.Sprintf("cache write %d", tokens.CacheWrite))
+	}
+	return strings.Join(parts, " · ")
+}
+
+// TokenReadWrite formats exact read and write token totals.
+func TokenReadWrite(tokens usage.Tokens) string {
+	return fmt.Sprintf("Read %d · Write %d", tokens.Read(), tokens.Written())
+}
+
+// TokenRate formats the generation rate when the provider recorded timings.
+func TokenRate(rate float64) string {
+	if rate <= 0 {
+		return "— tok/s"
+	}
+	return fmt.Sprintf("%.1f tok/s", rate)
+}
+
 func trim(v float64, decimals int) string {
 	power := math.Pow(10, float64(decimals))
 	rounded := math.Round(v*power) / power

@@ -107,11 +107,7 @@ func enabledProviders(cfg config.Config) []collector.Provider {
 	}
 	if cfg.Providers.OpenCode.Enabled {
 		providers = append(providers, opencode.New(opencode.Options{
-			Database:           cfg.Providers.OpenCode.Database,
-			FreeOnly:           cfg.Providers.OpenCode.FreeOnly,
-			SessionBudget:      cfg.Providers.OpenCode.SessionBudget,
-			WeeklyBudget:       cfg.Providers.OpenCode.WeeklyBudget,
-			DailyRequestBudget: cfg.Providers.OpenCode.DailyRequestBudget,
+			Database: cfg.Providers.OpenCode.Database,
 		}))
 	}
 	return providers

@@ -24,6 +24,14 @@ func Text(reports []usage.Report, now time.Time) string {
 		}
 		fmt.Fprintf(&builder, "  [%s]\n", status(report))
 		for _, window := range report.Windows {
+			if report.ID == "opencode" {
+				fmt.Fprintf(&builder, "  %-8s %d tokens  %s", window.Label, window.Tokens.Total(), format.TokenReadWrite(window.Tokens))
+				if summary := format.TokenBreakdown(window.Tokens); summary != "" {
+					fmt.Fprintf(&builder, "  %s", summary)
+				}
+				builder.WriteByte('\n')
+				continue
+			}
 			fmt.Fprintf(&builder, "  %-3s %-8s %8s  %-12s %s\n",
 				window.Label,
 				window.Name,
@@ -32,12 +40,20 @@ func Text(reports []usage.Report, now time.Time) string {
 				tokenSummary(window.Tokens),
 			)
 		}
-		var local []string
-		if !report.SessionTokens.Empty() {
-			local = append(local, "5h "+tokenSummary(report.SessionTokens))
+		if report.ID == "opencode" {
+			for _, model := range report.Models {
+				fmt.Fprintf(&builder, "  %s/%s  %s  ·  %s  ·  %d req\n", model.Provider, model.Model,
+					format.TokenReadWrite(model.Tokens), format.TokenRate(model.TokensPerSecond), model.Requests)
+			}
 		}
-		if !report.WeeklyTokens.Empty() {
-			local = append(local, "7d "+tokenSummary(report.WeeklyTokens))
+		var local []string
+		if report.ID != "opencode" {
+			if !report.SessionTokens.Empty() {
+				local = append(local, "5h "+tokenSummary(report.SessionTokens))
+			}
+			if !report.WeeklyTokens.Empty() {
+				local = append(local, "7d "+tokenSummary(report.WeeklyTokens))
+			}
 		}
 		if len(local) > 0 {
 			fmt.Fprintf(&builder, "  local %s\n", strings.Join(local, " | "))
