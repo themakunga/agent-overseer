@@ -16,8 +16,11 @@ func TestTokens(t *testing.T) {
 		999:           "999",
 		1_000:         "1k",
 		1_250:         "1.3k",
-		1_000_000:     "1M",
-		1_450_000:     "1.5M",
+		1_300:         "1.3k",
+		999_950:       "1m",
+		1_000_000:     "1m",
+		1_450_000:     "1.5m",
+		999_950_000:   "1B",
 		1_000_000_000: "1B",
 	}
 	for input, want := range tests {
@@ -80,7 +83,7 @@ func TestWindowValue(t *testing.T) {
 		t.Errorf("percent value = %q", got)
 	}
 	tokens := usage.Window{Unit: "tokens", Used: 1_200_000, Percent: -1}
-	if got := WindowValue(tokens); got != "1.2M tok" {
+	if got := WindowValue(tokens); got != "1.2m tok" {
 		t.Errorf("token value = %q", got)
 	}
 	requests := usage.Window{Unit: "requests", Used: 14}

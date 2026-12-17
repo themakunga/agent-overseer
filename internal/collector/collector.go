@@ -4,6 +4,7 @@ package collector
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -32,8 +33,8 @@ func New(providers ...Provider) *Collector {
 }
 
 // Collect fetches every provider in parallel and preserves the configured
-// order. A failing provider produces a report carrying the error instead of
-// aborting the collection.
+// order. Providers without session or quota data are omitted. A failing
+// provider produces a report carrying the error.
 func (c *Collector) Collect(ctx context.Context) []usage.Report {
 	reports := make([]usage.Report, len(c.providers))
 	var wg sync.WaitGroup
@@ -46,7 +47,9 @@ func (c *Collector) Collect(ctx context.Context) []usage.Report {
 		}(index, provider)
 	}
 	wg.Wait()
-	return reports
+	return slices.DeleteFunc(reports, func(report usage.Report) bool {
+		return report.Status == usage.StatusNoData
+	})
 }
 
 func (c *Collector) fetch(ctx context.Context, provider Provider) usage.Report {

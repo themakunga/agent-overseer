@@ -35,7 +35,7 @@ func TestJSON(t *testing.T) {
 	}
 }
 
-func TestTextShowsExactOpenCodeTotal(t *testing.T) {
+func TestTextShowsCompactOpenCodeTotal(t *testing.T) {
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	report := usage.Report{
 		ID: "opencode", Name: "OpenCode", Status: usage.StatusPartial,
@@ -44,7 +44,7 @@ func TestTextShowsExactOpenCodeTotal(t *testing.T) {
 		},
 	}
 	text := Text([]usage.Report{report}, now)
-	if !strings.Contains(text, "All time 2530 tokens  Read 2518 · Write 12  in 2510 · out 7 · reasoning 3 · cache read 8 · cache write 2") || strings.Contains(text, "no reset") {
+	if !strings.Contains(text, "All time 2.5k tokens  Read 2.5k · Write 12  in 2.5k · out 7 · reasoning 3 · cache read 8 · cache write 2") || strings.Contains(text, "no reset") {
 		t.Fatalf("text = %s", text)
 	}
 }

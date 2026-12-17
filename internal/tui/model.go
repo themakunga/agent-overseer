@@ -69,12 +69,22 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.height = msg.Height
 		return m, nil
 	case reportsMsg:
+		selected := m.current()
 		m.reports = mergeReports(m.reports, msg.reports)
 		m.loading = false
 		m.lastFetch = m.now()
 		m.nextFetch = m.lastFetch.Add(time.Duration(m.cfg.RefreshInterval))
 		if m.selected >= len(m.reports) {
 			m.selected = max(0, len(m.reports)-1)
+		}
+		if selected != nil {
+			for index, report := range m.reports {
+				if report.ID == selected.ID {
+					m.selected = index
+					return m, nil
+				}
+			}
+			m.detail = false
 		}
 		return m, nil
 	case tickMsg:

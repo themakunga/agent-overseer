@@ -24,6 +24,8 @@ const (
 	rolloutHorizon  = weeklyWindow + time.Hour
 )
 
+var errNoSession = errors.New("no ChatGPT session; run codex login")
+
 // Options configures the Codex provider.
 type Options struct {
 	Home     string
@@ -113,7 +115,7 @@ func (p *Provider) Fetch(ctx context.Context) (usage.Report, error) {
 	case !local.session.Empty() || !local.weekly.Empty():
 		report.Status = usage.StatusPartial
 		report.Source = "local rollouts"
-	case quotaErr != nil:
+	case quotaErr != nil && !errors.Is(quotaErr, errNoSession):
 		report.Status = usage.StatusError
 	case scanErr != nil:
 		report.Status = usage.StatusError
@@ -296,7 +298,7 @@ func (p *Provider) fetchQuota(ctx context.Context, now time.Time) (*quotaData, e
 		return nil, err
 	}
 	if auth.Tokens.AccessToken == "" {
-		return nil, errors.New("no ChatGPT access token; run codex login")
+		return nil, errNoSession
 	}
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, p.usageURL, nil)
@@ -319,6 +321,9 @@ func (p *Provider) fetchQuota(ctx context.Context, now time.Time) (*quotaData, e
 	}()
 
 	if response.StatusCode != http.StatusOK {
+		if response.StatusCode == http.StatusUnauthorized {
+			return nil, errNoSession
+		}
 		body, _ := io.ReadAll(io.LimitReader(response.Body, 256))
 		return nil, fmt.Errorf("usage endpoint returned HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
 	}
@@ -400,7 +405,7 @@ func readAuth(path string) (authFile, error) {
 	data, err := os.ReadFile(path) //nolint:gosec // Path is derived from the configured Codex home.
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return auth, errors.New("codex auth.json not found; run codex login")
+			return auth, errNoSession
 		}
 		return auth, fmt.Errorf("read Codex auth.json: %w", err)
 	}

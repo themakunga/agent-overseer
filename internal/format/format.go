@@ -16,10 +16,10 @@ import (
 // Tokens formats a token count with a binary-free, compact suffix.
 func Tokens(n int64) string {
 	switch {
-	case n >= 1_000_000_000:
+	case n >= 999_950_000:
 		return trim(float64(n)/1_000_000_000, 1) + "B"
-	case n >= 1_000_000:
-		return trim(float64(n)/1_000_000, 1) + "M"
+	case n >= 999_950:
+		return trim(float64(n)/1_000_000, 1) + "m"
 	case n >= 1_000:
 		return trim(float64(n)/1_000, 1) + "k"
 	case n < 0:
@@ -29,27 +29,27 @@ func Tokens(n int64) string {
 	}
 }
 
-// TokenBreakdown formats the exact counters that contribute to a token total.
+// TokenBreakdown formats the counters that contribute to a token total.
 func TokenBreakdown(tokens usage.Tokens) string {
 	if tokens.Empty() {
 		return ""
 	}
-	parts := []string{fmt.Sprintf("in %d", tokens.Input), fmt.Sprintf("out %d", tokens.Output)}
+	parts := []string{"in " + Tokens(tokens.Input), "out " + Tokens(tokens.Output)}
 	if tokens.Reasoning != 0 {
-		parts = append(parts, fmt.Sprintf("reasoning %d", tokens.Reasoning))
+		parts = append(parts, "reasoning "+Tokens(tokens.Reasoning))
 	}
 	if tokens.CacheRead != 0 {
-		parts = append(parts, fmt.Sprintf("cache read %d", tokens.CacheRead))
+		parts = append(parts, "cache read "+Tokens(tokens.CacheRead))
 	}
 	if tokens.CacheWrite != 0 {
-		parts = append(parts, fmt.Sprintf("cache write %d", tokens.CacheWrite))
+		parts = append(parts, "cache write "+Tokens(tokens.CacheWrite))
 	}
 	return strings.Join(parts, " · ")
 }
 
-// TokenReadWrite formats exact read and write token totals.
+// TokenReadWrite formats read and write token totals.
 func TokenReadWrite(tokens usage.Tokens) string {
-	return fmt.Sprintf("Read %d · Write %d", tokens.Read(), tokens.Written())
+	return "Read " + Tokens(tokens.Read()) + " · Write " + Tokens(tokens.Written())
 }
 
 // TokenRate formats the generation rate when the provider recorded timings.

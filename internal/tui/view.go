@@ -91,7 +91,7 @@ func (m Model) headerView(width int) string {
 	right := clockStyle.Render(now.Format("Mon 02 Jan · 15:04:05"))
 	lineOne := format.JoinBetween(left, right, width)
 
-	subtitle := subtitleStyle.Render("usage and limits · Codex / Claude / Gemini / OpenCode")
+	subtitle := subtitleStyle.Render("usage and limits")
 	status := m.headerStatus(now)
 	lineTwo := format.JoinBetween(subtitle, status, width)
 
@@ -140,7 +140,7 @@ func (m Model) footerView(width int) string {
 func (m Model) dashboardView(width, height int) string {
 	if len(m.reports) == 0 {
 		return lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center,
-			helpStyle.Render("No providers enabled or waiting for the first refresh."))
+			helpStyle.Render("No agent sessions or quota data available."))
 	}
 
 	cardWidth := max(32, width)
@@ -215,7 +215,11 @@ func (m Model) renderCard(report usage.Report, width int, selected bool) string 
 		}
 		lines = append(lines, cardRow(tokensRow(report, inner, now), inner, borderStyle))
 	}
-	lines = append(lines, cardRow(noteRow(report, inner), inner, borderStyle))
+	note := noteRow(report, inner)
+	if report.ID == "opencode" && report.Error == "" && len(report.Models) > 0 {
+		note = helpStyle.Render("Enter for model speeds")
+	}
+	lines = append(lines, cardRow(note, inner, borderStyle))
 	lines = append(lines, borderStyle.Render("╰"+strings.Repeat("─", width-2)+"╯"))
 	return strings.Join(lines, "\n")
 }
@@ -225,7 +229,15 @@ func cardRow(content string, inner int, border lipgloss.Style) string {
 }
 
 func tokenWindowRow(window usage.Window, inner int) string {
-	return format.JoinBetween(helpStyle.Render(window.Label), fmt.Sprintf("%d tokens", window.Tokens.Total()), inner)
+	label := window.Label
+	counters := format.Tokens(window.Tokens.Total()) + " tokens  " + format.TokenReadWrite(window.Tokens)
+	if lipgloss.Width(label)+lipgloss.Width(counters)+1 > inner {
+		counters = format.TokenReadWrite(window.Tokens)
+	}
+	if lipgloss.Width(label)+lipgloss.Width(counters)+1 > inner {
+		counters = fmt.Sprintf("R %s W %s", format.Tokens(window.Tokens.Read()), format.Tokens(window.Tokens.Written()))
+	}
+	return format.JoinBetween(helpStyle.Render(label), counters, inner)
 }
 
 func windowRow(window usage.Window, inner int, now time.Time) string {
@@ -459,7 +471,11 @@ func (m Model) detailView(width, height int) string {
 		for _, model := range report.Models[:shown] {
 			if openCode {
 				name := model.Provider + "/" + model.Model
-				summary := fmt.Sprintf("%s · %d req", format.TokenRate(model.TokensPerSecond), model.Requests)
+				rate := format.TokenRate(model.TokensPerSecond)
+				summary := fmt.Sprintf("%s · %d req", rate, model.Requests)
+				if lipgloss.Width(name)+lipgloss.Width(summary)+1 > inner {
+					summary = rate
+				}
 				lines = append(lines, cardRow(format.JoinBetween(name, summary, inner), inner, border))
 				lines = append(lines, cardRow(format.TokenReadWrite(model.Tokens), inner, border))
 			} else {

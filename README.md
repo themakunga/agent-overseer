@@ -12,22 +12,23 @@ card in the Tokyo Night Storm palette.
 ╭─ CODEX · OpenAI · plus ───────────────────────── LIVE ─╮
 │ 5h Session   ███████████▌░░░░░░░      61% 3h 00m       │
 │ 7d Weekly    ██████████████▎░░░░      75% 4d 00h       │
-│ 5h in 1M · out 200k                           just now │
+│ 5h in 1m · out 200k                           just now │
 │                                                        │
 ╰────────────────────────────────────────────────────────╯
 
-╭─ CLAUDE · Anthropic ─────────────────────────── LOCAL ─╮
-│ 5h Session   ░░░░░░░░░░░░░░░░░░░  184k tok rolling 5h │
-│ 7d Weekly    ░░░░░░░░░░░░░░░░░░░  900k tok rolling 7d │
-│ 5h in 184k · out 12k                          just now │
-│                                                        │
+╭─ OPENCODE · local models ────────────────────── LOCAL ─╮
+│ All time           1.3m tokens  Read 1.2m · Write 100k │
+│ 7d                  860k tokens  Read 790k · Write 70k │
+│ 5h                  220k tokens  Read 200k · Write 20k │
+│ Enter for model speeds                                 │
 ╰────────────────────────────────────────────────────────╯
 ```
 
 ## What it shows
 
-Provider cards appear in a vertical list. Quota cards show their first two
-available windows:
+Provider cards appear in a vertical list. The dashboard, `--once`, and `--json`
+omit agents without session or quota data. Collection errors remain visible.
+Quota cards show their first two available windows:
 
 - **5h / session window** — the rolling five-hour quota, or local token accounting
   when the vendor publishes no quota.
@@ -37,17 +38,31 @@ available windows:
 - **Per-model detail** — press `enter` to see requests, input, output and cache
   tokens for locally recorded models. The view is limited by terminal height.
 
-OpenCode shows exact token counts for all recorded history, the last seven days,
-and the last five hours. The per-model breakdown covers all recorded history.
-Counts include input, output, reasoning, and cache tokens reported by OpenCode.
-The per-model detail includes configured local models without recorded usage.
-Read totals combine input and cache reads. Write totals combine output,
-reasoning, and cache writes. Generation speed uses output and reasoning tokens
-from turns with valid first-token and stream-end timestamps.
+When a provider exposes a quota, the bar and percentage use the vendor's data.
+The card shows local token totals when quota data is unavailable.
 
-Unknown percentages are never invented. When a provider exposes a quota, the bar
-and percentage come from the vendor. When it does not, the card shows local token
-totals and says so.
+### OpenCode
+
+OpenCode tracks models recorded under the `local` provider. Its card shows
+token counts for all recorded history, the last seven days, and the last five
+hours. **Read** includes input and cache reads. **Write** includes output,
+reasoning, and cache writes. Narrow terminals use **R** and **W** for these
+labels.
+
+The dashboard and plain-text report use compact counts such as `1k` for 1,000,
+`1.3k` for 1,300, and `1m` for 1,000,000. Use `--json` for exact counts.
+
+Select OpenCode and press `enter` for the historical read and write totals,
+request counts, and average generation speed for each local model. The rate
+divides output and reasoning tokens by the total time from first token to
+stream end across turns with valid timings. Models without timing data show
+`— tok/s`. The detail also lists configured local models with no recorded usage.
+
+Example model line from `agent-overseer --once`:
+
+```text
+local/flash  Read 1.2m · Write 100k  ·  42.5 tok/s  ·  120 req
+```
 
 ## Providers and data sources
 
@@ -64,7 +79,7 @@ cannot be retrieved.
 
 ## Install
 
-Requires Go 1.26 or newer.
+Requires Go 1.26.10 or newer.
 
 ```sh
 go install github.com/themakunga/agent-overseer/cmd/agent-overseer@latest
@@ -98,7 +113,7 @@ agent-overseer --config ~/.config/agent-overseer/config.toml
 | --- | --- |
 | `↑` / `k`, `↓` / `j` | Move selection |
 | `tab`, `shift+tab` | Next or previous provider |
-| `1`–`4` | Jump to a provider |
+| `1`–`4` | Jump to a visible provider by position |
 | `enter` | Open provider detail |
 | `esc` | Close detail or help |
 | `r` | Refresh now |
@@ -183,7 +198,7 @@ flowchart TD
     Gemini --> GeminiLogs["Local Gemini sessions"]
     OpenCode --> OpenCodeDB["Local OpenCode SQLite database"]
 
-    Codex --> Reports["Provider reports"]
+    Codex --> Reports["Reports with data or errors"]
     Claude --> Reports
     Gemini --> Reports
     OpenCode --> Reports

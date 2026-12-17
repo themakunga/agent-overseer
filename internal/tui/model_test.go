@@ -65,7 +65,11 @@ func TestOpenCodeCardShowsTokenCounts(t *testing.T) {
 	if len(lines) != cardHeight {
 		t.Fatalf("card height = %d, want %d", len(lines), cardHeight)
 	}
-	for i, want := range []string{"5700123 tokens", "4500000 tokens", "4200000 tokens"} {
+	for i, want := range []string{
+		"5.7m tokens  Read 5m · Write 700k",
+		"4.5m tokens  Read 4m · Write 500k",
+		"4.2m tokens  Read 4m · Write 200k",
+	} {
 		if !strings.Contains(lines[i+1], want) {
 			t.Errorf("row %d does not show %q: %s", i+1, want, lines[i+1])
 		}
@@ -73,8 +77,14 @@ func TestOpenCodeCardShowsTokenCounts(t *testing.T) {
 	if strings.ContainsAny(card, "░█%") {
 		t.Fatalf("OpenCode card shows a quota: %s", card)
 	}
+	narrow := ansi.Strip(model.renderCard(*model.current(), 32, true))
+	for _, want := range []string{"All time", "R 5m W 700k", "Enter for model speeds"} {
+		if !strings.Contains(narrow, want) {
+			t.Errorf("narrow card missing %q:\n%s", want, narrow)
+		}
+	}
 	detail := ansi.Strip(model.detailView(58, 24))
-	for _, want := range []string{"local/reasoning", "Read 1000000 · Write 200000", "18.5 tok/s"} {
+	for _, want := range []string{"local/reasoning", "Read 1m · Write 200k", "18.5 tok/s", "local/flash", "42.0 tok/s"} {
 		if !strings.Contains(detail, want) {
 			t.Errorf("detail missing %q:\n%s", want, detail)
 		}
@@ -119,7 +129,7 @@ func TestDetailViewContainsModels(t *testing.T) {
 	model.detail = true
 	model.selected = 3
 	content := ansi.Strip(model.View().Content)
-	if !strings.Contains(content, "MODELS") || !strings.Contains(content, "local/reasoning") || !strings.Contains(content, "5700123 tokens") {
+	if !strings.Contains(content, "MODELS") || !strings.Contains(content, "local/reasoning") || !strings.Contains(content, "5.7m tokens") {
 		t.Fatalf("detail view missing model data:\n%s", content)
 	}
 }
@@ -144,6 +154,21 @@ func TestMergeReportsKeepsPreviousUsageOnError(t *testing.T) {
 	}
 	if merged[0].Windows[0].Percent != 10 || !merged[0].Stale {
 		t.Fatalf("previous usage was not preserved: %+v", merged[0])
+	}
+}
+
+func TestRefreshKeepsSelectedProviderWhenReportsDisappear(t *testing.T) {
+	model := sampleModel()
+	model.selected = 1
+	model.detail = true
+	updated, _ := model.Update(reportsMsg{reports: model.reports[1:]})
+	model = updated.(Model)
+	if model.selected != 0 || !model.detail {
+		t.Fatalf("selected = %d, detail = %v", model.selected, model.detail)
+	}
+	updated, _ = model.Update(reportsMsg{reports: model.reports[1:]})
+	if updated.(Model).detail {
+		t.Fatal("detail remained open after the selected provider disappeared")
 	}
 }
 
@@ -200,6 +225,7 @@ func sampleModel() Model {
 			WeeklyTokens:  usage.Tokens{Input: 4_000_000, Output: 500_000},
 			Models: []usage.ModelUsage{
 				{Provider: "local", Model: "reasoning", Requests: 12, Tokens: usage.Tokens{Input: 1_000_000, Output: 200_000}, TokensPerSecond: 18.5, LastUsed: testNow},
+				{Provider: "local", Model: "flash", Requests: 5, Tokens: usage.Tokens{Input: 500_000, Output: 40_000}, TokensPerSecond: 42, LastUsed: testNow},
 			},
 		},
 	}

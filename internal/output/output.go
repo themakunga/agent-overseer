@@ -25,7 +25,7 @@ func Text(reports []usage.Report, now time.Time) string {
 		fmt.Fprintf(&builder, "  [%s]\n", status(report))
 		for _, window := range report.Windows {
 			if report.ID == "opencode" {
-				fmt.Fprintf(&builder, "  %-8s %d tokens  %s", window.Label, window.Tokens.Total(), format.TokenReadWrite(window.Tokens))
+				fmt.Fprintf(&builder, "  %-8s %s tokens  %s", window.Label, format.Tokens(window.Tokens.Total()), format.TokenReadWrite(window.Tokens))
 				if summary := format.TokenBreakdown(window.Tokens); summary != "" {
 					fmt.Fprintf(&builder, "  %s", summary)
 				}
