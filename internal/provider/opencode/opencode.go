@@ -116,12 +116,12 @@ type stats struct {
 }
 
 type modelStat struct {
-	requests        int
-	tokens          usage.Tokens
-	streamedTokens  int64
-	streamedMillis  int64
-	cost            float64
-	lastUsed        time.Time
+	requests       int
+	tokens         usage.Tokens
+	streamedTokens int64
+	streamedMillis int64
+	cost           float64
+	lastUsed       time.Time
 }
 
 func (p *Provider) read(ctx context.Context, now time.Time, result *stats) error {

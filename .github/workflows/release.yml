@@ -1,0 +1,94 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Semantic version increment
+        required: true
+        default: patch
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Build and publish
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Select the next version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          previous=$(git tag --list --sort=-version:refname | awk '/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/ && !found { print; found = 1 }')
+          IFS=. read -r major minor patch <<< "${previous#v}"
+          case "$BUMP" in
+            patch) patch=$((patch + 1)) ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+            *) echo "::error::Unknown release type"; exit 1 ;;
+          esac
+          printf 'tag=v%s.%s.%s\n' "${major:-0}" "${minor:-0}" "${patch:-0}" >> "$GITHUB_OUTPUT"
+      - name: Build archives and checksums
+        env:
+          VERSION: ${{ steps.version.outputs.tag }}
+          CGO_ENABLED: "0"
+        run: |
+          date=$(git show -s --format=%cI "$GITHUB_SHA")
+          flags="-s -w -X main.version=$VERSION -X main.commit=$GITHUB_SHA -X main.date=$date"
+          mkdir -p dist
+          for os in linux darwin windows; do
+            for arch in amd64 arm64; do
+              name="agent-overseer-$VERSION-$os-$arch"
+              directory="dist/$name"
+              binary=agent-overseer
+              if [[ "$os" == windows ]]; then
+                binary+=.exe
+              fi
+              GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "$flags" -o "$directory/$binary" ./cmd/agent-overseer
+              cp LICENSE "$directory/"
+              if [[ "$os" == windows ]]; then
+                (cd dist && zip -q -r "$name.zip" "$name")
+              else
+                tar -C dist -czf "dist/$name.tar.gz" "$name"
+              fi
+            done
+          done
+          (cd dist && sha256sum -- *.tar.gz *.zip > SHA256SUMS)
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" dist/*.tar.gz dist/*.zip dist/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" \
+            --generate-notes --fail-on-no-commits

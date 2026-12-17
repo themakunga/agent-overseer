@@ -31,7 +31,7 @@ func configuredModels(ctx context.Context) map[string]*modelStat {
 		paths = append(paths, path)
 	}
 	for _, path := range paths {
-		if data, err := os.ReadFile(path); err == nil {
+		if data, err := os.ReadFile(path); err == nil { //nolint:gosec // OpenCode config paths are selected by the local user.
 			addConfiguredModels(ctx, db, string(data), models)
 		}
 	}

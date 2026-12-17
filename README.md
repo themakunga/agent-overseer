@@ -1,8 +1,5 @@
 # Agent Overseer
 
-> **Work in progress:** CI, pre-commit hooks and releases have not been added yet.
-> Installation from a release is not available.
-
 A terminal dashboard for the usage limits and token consumption of the AI coding
 agents installed on your machine. It watches Codex, Claude Code, Gemini CLI and
 OpenCode, refreshes in the background, and displays each provider in a compact
@@ -79,7 +76,12 @@ cannot be retrieved.
 
 ## Install
 
-Requires Go 1.26.10 or newer.
+Download the archive for your operating system and architecture from
+[GitHub Releases](https://github.com/themakunga/agent-overseer/releases). Each
+release includes Linux, macOS, and Windows builds for x86-64 and ARM64, plus
+`SHA256SUMS` to verify the archives.
+
+Building from source requires Go 1.26.12 or newer.
 
 ```sh
 go install github.com/themakunga/agent-overseer/cmd/agent-overseer@latest
@@ -177,7 +179,20 @@ make vet        # go vet
 make clean      # remove the local binary
 ```
 
-Pre-commit hooks and CI checks are planned but not yet configured.
+GitHub Actions runs tests with the race detector, `go vet`, golangci-lint
+(including gosec), module checksum verification, and govulncheck on pushes
+to `main` and pull requests targeting it.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the pull request and review process.
+
+## Releases
+
+In GitHub Actions, open **Release**, select **Run workflow** on `main`, and
+choose `patch`, `minor`, or `major`. The workflow bumps the highest stable
+`vMAJOR.MINOR.PATCH` tag, starting from `v0.0.0` when no stable tag exists.
+After the CI jobs pass, it builds all six archives and publishes them with
+SHA-256 checksums, generated release notes, and GitHub's source archives for
+the tagged commit.
 
 ## Design notes
 
