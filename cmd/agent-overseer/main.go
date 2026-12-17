@@ -14,6 +14,7 @@ import (
 	"github.com/themakunga/agent-overseer/internal/output"
 	"github.com/themakunga/agent-overseer/internal/provider/claude"
 	"github.com/themakunga/agent-overseer/internal/provider/codex"
+	"github.com/themakunga/agent-overseer/internal/provider/deepseek"
 	"github.com/themakunga/agent-overseer/internal/provider/gemini"
 	"github.com/themakunga/agent-overseer/internal/provider/opencode"
 	"github.com/themakunga/agent-overseer/internal/tui"
@@ -42,7 +43,7 @@ func run() error {
 	flag.Usage = func() {
 		out := flag.CommandLine.Output()
 		_, _ = fmt.Fprintf(out, "Usage: agent-overseer [flags]\n\n")
-		_, _ = fmt.Fprintln(out, "Terminal dashboard for Codex, Claude, Gemini and OpenCode usage.")
+		_, _ = fmt.Fprintln(out, "Terminal dashboard for Codex, Claude, Gemini, OpenCode and DeepSeek usage.")
 		_, _ = fmt.Fprintln(out, "\nFlags:")
 		flag.PrintDefaults()
 	}
@@ -84,7 +85,7 @@ func run() error {
 }
 
 func enabledProviders(cfg config.Config) []collector.Provider {
-	providers := make([]collector.Provider, 0, 4)
+	providers := make([]collector.Provider, 0, 5)
 	if cfg.Providers.Codex.Enabled {
 		providers = append(providers, codex.New(codex.Options{
 			Home: cfg.Providers.Codex.Home,
@@ -109,6 +110,9 @@ func enabledProviders(cfg config.Config) []collector.Provider {
 		providers = append(providers, opencode.New(opencode.Options{
 			Database: cfg.Providers.OpenCode.Database,
 		}))
+	}
+	if cfg.Providers.DeepSeek.Enabled {
+		providers = append(providers, deepseek.New(cfg.Providers.DeepSeek.Home))
 	}
 	return providers
 }

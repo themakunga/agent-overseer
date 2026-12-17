@@ -1,9 +1,9 @@
 # Agent Overseer
 
 A terminal dashboard for the usage limits and token consumption of the AI coding
-agents installed on your machine. It watches Codex, Claude Code, Gemini CLI and
-OpenCode, refreshes in the background, and displays each provider in a compact
-card in the Tokyo Night Storm palette.
+agents installed on your machine. It watches Codex, Claude Code, Gemini CLI,
+OpenCode, and DeepSeek Harness, refreshes in the background, and displays each
+provider in a compact card in the Tokyo Night Storm palette.
 
 ```
 ╭─ CODEX · OpenAI · plus ───────────────────────── LIVE ─╮
@@ -69,6 +69,7 @@ local/flash  Read 1.2m · Write 100k  ·  42.5 tok/s  ·  120 req
 | Claude Code | `api.anthropic.com/api/oauth/usage` (`anthropic-beta: oauth-2025-04-20`) | `~/.claude/projects/**/*.jsonl`, deduplicated by message ID | Token from `CLAUDE_CODE_OAUTH_TOKEN`, `.credentials.json`, or the macOS Keychain. Responses are cached to avoid rate limits. |
 | Gemini CLI | `cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota` when `~/.gemini/oauth_creds.json` exists | `~/.gemini/tmp` and `~/.gemini/history` | Consumer OAuth quotas were retired in 2026; the endpoint mainly serves Workspace and enterprise accounts. Gemini reports daily per-model buckets, not 5h/7d quotas. |
 | OpenCode | None | `~/.local/share/opencode/opencode.db` (`session_message` assistant rows) | Tracks tokens and requests for models recorded under the `local` provider ID, including aliases such as `local/flash` and `local/reasoning`. |
+| DeepSeek Harness | None | `~/.dsh/storages/session_projcache/sessions/*.json` or the corresponding directory under `DSH_HOME` | Shows all-time read and write totals from cached `dsh` sessions. Session caches can lag behind the live session log. |
 
 These quota endpoints are undocumented and can change or rate-limit at any time.
 Available local accounting and fallback snapshots are shown when live quota data
@@ -80,6 +81,26 @@ Download the archive for your operating system and architecture from
 [GitHub Releases](https://github.com/themakunga/agent-overseer/releases). Each
 release includes Linux, macOS, and Windows builds for x86-64 and ARM64, plus
 `SHA256SUMS` to verify the archives.
+
+### Nix
+
+With flakes enabled, run Agent Overseer on x86-64 or ARM64 Linux, or on
+Apple Silicon macOS:
+
+```sh
+nix run github:themakunga/agent-overseer
+```
+
+To install it in your Nix profile:
+
+```sh
+nix profile install github:themakunga/agent-overseer
+```
+
+Append a release tag to the flake URL, such as `github:themakunga/agent-overseer/v0.0.1`,
+to install a specific version. From a checkout, use `nix run .` or `nix build .`.
+
+### Build from source
 
 Building from source requires Go 1.26.12 or newer.
 
@@ -115,7 +136,7 @@ agent-overseer --config ~/.config/agent-overseer/config.toml
 | --- | --- |
 | `↑` / `k`, `↓` / `j` | Move selection |
 | `tab`, `shift+tab` | Next or previous provider |
-| `1`–`4` | Jump to a visible provider by position |
+| `1`–`5` | Jump to a visible provider by position |
 | `enter` | Open provider detail |
 | `esc` | Close detail or help |
 | `r` | Refresh now |
@@ -156,6 +177,11 @@ weekly_token_budget = 0
 [providers.opencode]
 enabled = true
 database = "~/.local/share/opencode/opencode.db"
+
+[providers.deepseek]
+enabled = true
+# Defaults to DSH_HOME or ~/.dsh when omitted.
+# home = "~/.dsh"
 ```
 
 Relative paths resolve against the configuration file's directory. Durations are
@@ -204,6 +230,7 @@ flowchart TD
     Collector --> Claude["Claude provider"]
     Collector --> Gemini["Gemini provider"]
     Collector --> OpenCode["OpenCode provider"]
+    Collector --> DeepSeek["DeepSeek provider"]
 
     Codex --> CodexAPI["ChatGPT quota API"]
     Codex --> CodexLogs["Local Codex rollouts"]
@@ -212,11 +239,13 @@ flowchart TD
     Gemini --> GeminiAPI["Cloud Code quota API"]
     Gemini --> GeminiLogs["Local Gemini sessions"]
     OpenCode --> OpenCodeDB["Local OpenCode SQLite database"]
+    DeepSeek --> DeepSeekCache["DeepSeek Harness session cache"]
 
     Codex --> Reports["Reports with data or errors"]
     Claude --> Reports
     Gemini --> Reports
     OpenCode --> Reports
+    DeepSeek --> Reports
     Reports --> TUI["Interactive dashboard"]
     Reports --> Text["One-shot text or JSON"]
     TUI -->|"Periodic or manual refresh"| Collector

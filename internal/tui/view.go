@@ -192,7 +192,7 @@ func (m Model) renderCard(report usage.Report, width int, selected bool) string 
 		borderStyle.Render(" ─╮"))
 
 	now := m.now()
-	if report.ID == "opencode" {
+	if _, hasTotal := report.Window("all_time"); hasTotal || report.ID == "opencode" {
 		for _, window := range report.Windows {
 			lines = append(lines, cardRow(tokenWindowRow(window, inner), inner, borderStyle))
 		}
@@ -408,15 +408,16 @@ func (m Model) detailView(width, height int) string {
 			border.Render(" "+strings.Repeat("─", fill)+" ") + statusStyle.Render(status) +
 			border.Render(" ─╮"),
 	}
+	total, hasTotal := report.Window("all_time")
 	for _, window := range report.Windows {
-		if report.ID == "opencode" {
+		if hasTotal {
 			lines = append(lines, cardRow(tokenWindowRow(window, inner), inner, border))
 		} else {
 			lines = append(lines, cardRow(windowRow(window, inner, now), inner, border))
 		}
 	}
-	if report.ID == "opencode" {
-		if total, ok := report.Window("all_time"); ok && !total.Tokens.Empty() {
+	if hasTotal {
+		if !total.Tokens.Empty() {
 			for _, part := range wrapText(format.TokenBreakdown(total.Tokens), inner) {
 				lines = append(lines, cardRow(helpStyle.Render(part), inner, border))
 			}
@@ -547,7 +548,7 @@ func (m Model) helpView(width, height int) string {
 		keyStyle.Render("↑/k ↓/j") + helpStyle.Render("   move selection"),
 		keyStyle.Render("enter") + helpStyle.Render("     open provider detail"),
 		keyStyle.Render("tab") + helpStyle.Render("       next provider"),
-		keyStyle.Render("1–4") + helpStyle.Render("       jump to provider"),
+		keyStyle.Render("1–5") + helpStyle.Render("       jump to provider"),
 		keyStyle.Render("r") + helpStyle.Render("         refresh now"),
 		keyStyle.Render("?") + helpStyle.Render("         close help"),
 		keyStyle.Render("q") + helpStyle.Render("         quit"),
@@ -557,6 +558,7 @@ func (m Model) helpView(width, height int) string {
 		helpStyle.Render("Claude    OAuth usage endpoint · ~/.claude/projects"),
 		helpStyle.Render("Gemini    Cloud Code quotas · ~/.gemini/tmp"),
 		helpStyle.Render("OpenCode  ~/.local/share/opencode/opencode.db (local models)"),
+		helpStyle.Render("DeepSeek  ~/.dsh/storages/session_projcache (Harness)"),
 		"",
 		helpStyle.Render("Claude and Gemini endpoints are undocumented and may rate-limit."),
 	}

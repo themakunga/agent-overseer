@@ -27,3 +27,8 @@ weekly_token_budget = 0
 enabled = true
 # Tracks models reported under OpenCode's local provider ID.
 database = "~/.local/share/opencode/opencode.db"
+
+[providers.deepseek]
+enabled = true
+# Defaults to DSH_HOME or ~/.dsh when omitted.
+# home = "~/.dsh"

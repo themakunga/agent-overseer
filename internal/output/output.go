@@ -23,8 +23,9 @@ func Text(reports []usage.Report, now time.Time) string {
 			fmt.Fprintf(&builder, " · %s", report.Plan)
 		}
 		fmt.Fprintf(&builder, "  [%s]\n", status(report))
+		_, hasTotal := report.Window("all_time")
 		for _, window := range report.Windows {
-			if report.ID == "opencode" {
+			if hasTotal {
 				fmt.Fprintf(&builder, "  %-8s %s tokens  %s", window.Label, format.Tokens(window.Tokens.Total()), format.TokenReadWrite(window.Tokens))
 				if summary := format.TokenBreakdown(window.Tokens); summary != "" {
 					fmt.Fprintf(&builder, "  %s", summary)
@@ -47,7 +48,7 @@ func Text(reports []usage.Report, now time.Time) string {
 			}
 		}
 		var local []string
-		if report.ID != "opencode" {
+		if !hasTotal {
 			if !report.SessionTokens.Empty() {
 				local = append(local, "5h "+tokenSummary(report.SessionTokens))
 			}

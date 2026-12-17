@@ -161,7 +161,7 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case "r":
 		return m.refresh()
-	case "1", "2", "3", "4":
+	case "1", "2", "3", "4", "5":
 		index := int(key[0] - '1')
 		if index < len(m.reports) {
 			m.selected = index

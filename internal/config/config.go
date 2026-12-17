@@ -42,6 +42,7 @@ type Providers struct {
 	Claude   Claude   `toml:"claude"`
 	Gemini   Gemini   `toml:"gemini"`
 	OpenCode OpenCode `toml:"opencode"`
+	DeepSeek DeepSeek `toml:"deepseek"`
 }
 
 // Codex configures the Codex collector.
@@ -73,6 +74,12 @@ type OpenCode struct {
 	Database string `toml:"database"`
 }
 
+// DeepSeek configures the DeepSeek Harness collector.
+type DeepSeek struct {
+	Enabled bool   `toml:"enabled"`
+	Home    string `toml:"home"`
+}
+
 // Defaults returns a configuration with all providers enabled and paths
 // resolved for the current user.
 func Defaults() Config {
@@ -99,6 +106,10 @@ func Defaults() Config {
 			OpenCode: OpenCode{
 				Enabled:  true,
 				Database: envOr("OPENCODE_DB", filepath.Join(dataHome(home), "opencode", "opencode.db")),
+			},
+			DeepSeek: DeepSeek{
+				Enabled: true,
+				Home:    envOr("DSH_HOME", filepath.Join(home, ".dsh")),
 			},
 		},
 	}
@@ -163,6 +174,9 @@ func normalize(cfg Config, base, path string) (Config, string, error) {
 		return Config{}, path, err
 	}
 	if cfg.Providers.OpenCode.Database, err = resolve(cfg.Providers.OpenCode.Database, base); err != nil {
+		return Config{}, path, err
+	}
+	if cfg.Providers.DeepSeek.Home, err = resolve(cfg.Providers.DeepSeek.Home, base); err != nil {
 		return Config{}, path, err
 	}
 	return cfg, path, nil
